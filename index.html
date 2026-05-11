@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en-ZA">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+
+    <!-- App Info -->
+    <title>Flame & Co. | Order Food Online</title>
+    <meta name="description" content="Order handcrafted burgers from Flame & Co. Fast delivery, fresh daily." />
+
+    <!-- ✅ PWA Manifest -->
+    <link rel="manifest" href="/manifest.json" />
+
+    <!-- PWA Theme -->
+    <meta name="theme-color" content="#b91c1c" />
+    <meta name="mobile-web-app-capable" content="yes" />
+
+    <!-- iOS PWA Support -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Flame & Co." />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="/icon-192.png" />
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Georgia&display=swap" rel="stylesheet" />
+
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        font-family: system-ui, -apple-system, sans-serif;
+        background: #f9fafb;
+        -webkit-tap-highlight-color: transparent;
+        overscroll-behavior: none;
+      }
+      #root { min-height: 100vh; }
+
+      /* PWA Install Banner */
+      #install-banner {
+        display: none;
+        position: fixed;
+        bottom: 80px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: calc(100% - 32px);
+        max-width: 448px;
+        background: #111;
+        color: #fff;
+        border-radius: 14px;
+        padding: 14px 16px;
+        z-index: 100;
+        box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+        align-items: center;
+        gap: 12px;
+      }
+      #install-banner.visible { display: flex; }
+      #install-banner .icon { font-size: 28px; }
+      #install-banner .text { flex: 1; }
+      #install-banner .text strong { display: block; font-size: 14px; margin-bottom: 2px; }
+      #install-banner .text span { font-size: 12px; color: #9ca3af; }
+      #install-btn {
+        background: #b91c1c; color: #fff; border: none;
+        border-radius: 8px; padding: 8px 14px; font-size: 13px;
+        font-weight: 700; cursor: pointer; white-Space: nowrap;
+      }
+      #dismiss-btn {
+        background: none; border: none; color: #9ca3af;
+        cursor: pointer; font-size: 18px; padding: 4px;
+      }
+
+      /* Offline indicator */
+      #offline-bar {
+        display: none;
+        position: fixed;
+        top: 0; left: 0; right: 0;
+        background: #f59e0b;
+        color: #fff;
+        text-align: center;
+        padding: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        z-index: 200;
+      }
+      #offline-bar.visible { display: block; }
+    </style>
+  </head>
+
+  <body>
+    <!-- Offline Bar -->
+    <div id="offline-bar">📡 You're offline — showing cached version</div>
+
+    <!-- App Root -->
+    <div id="root"></div>
+
+    <!-- PWA Install Banner -->
+    <div id="install-banner">
+      <div class="icon">🔥</div>
+      <div class="text">
+        <strong>Install Flame & Co.</strong>
+        <span>Add to your home screen for quick access</span>
+      </div>
+      <button id="install-btn">Install</button>
+      <button id="dismiss-btn">✕</button>
+    </div>
+
+    <!-- React + Babel (for Replit — swap for Vite in production) -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script type="text/babel" src="/food-ordering-app.jsx"></script>
+
+    <script>
+      // ─── Render React App ─────────────────────────────────────
+      // (If using Vite/CRA, replace with standard main.jsx entry point)
+
+      // ─── Register Service Worker ──────────────────────────────
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker
+            .register("/service-worker.js")
+            .then((reg) => console.log("[PWA] Service Worker registered:", reg.scope))
+            .catch((err) => console.error("[PWA] SW registration failed:", err));
+        });
+      }
+
+      // ─── PWA Install Prompt ───────────────────────────────────
+      let deferredPrompt;
+      const banner = document.getElementById("install-banner");
+      const installBtn = document.getElementById("install-btn");
+      const dismissBtn = document.getElementById("dismiss-btn");
+
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        // Show install banner after 5 seconds
+        setTimeout(() => banner.classList.add("visible"), 5000);
+      });
+
+      installBtn.addEventListener("click", async () => {
+        banner.classList.remove("visible");
+        if (deferredPrompt) {
+          deferredPrompt.prompt();
+          const { outcome } = await deferredPrompt.userChoice;
+          console.log("[PWA] Install outcome:", outcome);
+          deferredPrompt = null;
+        }
+      });
+
+      dismissBtn.addEventListener("click", () => {
+        banner.classList.remove("visible");
+      });
+
+      // Hide banner once installed
+      window.addEventListener("appinstalled", () => {
+        banner.classList.remove("visible");
+        console.log("[PWA] App installed successfully!");
+      });
+
+      // ─── Offline Detection ────────────────────────────────────
+      const offlineBar = document.getElementById("offline-bar");
+
+      window.addEventListener("offline", () => {
+        offlineBar.classList.add("visible");
+      });
+
+      window.addEventListener("online", () => {
+        offlineBar.classList.remove("visible");
+      });
+    </script>
+  </body>
+</html>
